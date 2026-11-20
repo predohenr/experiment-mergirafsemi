@@ -3,7 +3,7 @@
 cd "$(dirname "$0")"
 
 if [ -f .env.local ]; then
-  export $(grep -v '^#' .env.local | xargs)
+  export $(grep -v '^#' .env.local | tr -d '\r' | xargs)
 else
   echo "Error: .env.local file not found!"
   exit 1
@@ -15,7 +15,7 @@ if [ -n "$CONTAINER_NAME_PREFIX" ]; then
 fi
 
 EXPERIMENT_NAME="test_$(date +"%Y_%m_%d_%H_%M")"
-EXECUTION_FOLDER=$PWD/executions/$EXPERIMENT_NAME
+EXECUTION_FOLDER=${EXECUTIONS_DIR:-$PWD/executions}/$EXPERIMENT_NAME
 OUTPUT_FOLDER=$EXECUTION_FOLDER/output
 MERGE_ANALYSIS_FOLDER=$EXECUTION_FOLDER/mergeAnalysisOutput
 IMAGE_NAME="${PREFIX}replication_env_test:latest"
@@ -37,15 +37,23 @@ echo "========================================"
 
 docker build --pull -t "$IMAGE_NAME" .
 
-DOCKER_ARGS="--rm \
+LIMIT_ARGS=""
+if [ -n "$DOCKER_CPUS" ]; then LIMIT_ARGS="$LIMIT_ARGS --cpus=$DOCKER_CPUS"; fi
+if [ -n "$DOCKER_MEMORY" ]; then LIMIT_ARGS="$LIMIT_ARGS --memory=$DOCKER_MEMORY"; fi
+if [ -n "$DOCKER_CPUSET" ]; then LIMIT_ARGS="$LIMIT_ARGS --cpuset-cpus=$DOCKER_CPUSET"; fi
+
+DOCKER_ARGS="--rm $LIMIT_ARGS \
   -e HOST_USER_ID=$(id -u) \
   -e HOST_GROUP_ID=$(id -g) \
-  -v $PWD/input:/usr/src/miningframework/input \
-  -v $PWD/vendor:/usr/src/miningframework/dependencies \
-  -v $MERGE_ANALYSIS_FOLDER:/usr/src/miningframework/mergeAnalysisOutput \
-  -v $EXECUTION_FOLDER/clonedRepositories:/usr/src/miningframework/clonedRepositories \
-  -v $OUTPUT_FOLDER:/usr/src/miningframework/output \
+  -v $PWD/input:/opt/miningframework/input \
+  -v $PWD/vendor:/opt/miningframework/dependencies \
+  -v $MERGE_ANALYSIS_FOLDER:/opt/miningframework/mergeAnalysisOutput \
+  -v $EXECUTION_FOLDER/clonedRepositories:/opt/miningframework/clonedRepositories \
+  -v $OUTPUT_FOLDER:/opt/miningframework/output \
   $IMAGE_NAME"
+
+echo "Starting Java Mining Test..."
+docker run $DOCKER_ARGS miningframework -i injectors.GenericMergeModuleJava -t $THREADS -k -m 1 -e .java -a "${GITHUB_ACCESS_KEY}" -r 42 $ANALYSIS_REPO_FLAG input/test/test_java.csv mergeAnalysisOutput/java
 
 echo "Starting Rust Mining Test..."
 docker run $DOCKER_ARGS miningframework -i injectors.GenericMergeModule -t $THREADS -k -m 1 -e .rs -a "${GITHUB_ACCESS_KEY}" -r 42 $ANALYSIS_REPO_FLAG input/test/test_rs.csv mergeAnalysisOutput/rust
@@ -58,8 +66,5 @@ docker run $DOCKER_ARGS miningframework -i injectors.GenericMergeModule -t $THRE
 
 echo "Starting Python Mining Test..."
 docker run $DOCKER_ARGS miningframework -i injectors.GenericMergeModule -t $THREADS -k -m 1 -e .py -a "${GITHUB_ACCESS_KEY}" -r 42 $ANALYSIS_REPO_FLAG input/test/test_py.csv mergeAnalysisOutput/python
-
-echo "Starting Java Mining Test..."
-docker run $DOCKER_ARGS miningframework -i injectors.GenericMergeModuleJava -t $THREADS -k -m 1 -e .java -a "${GITHUB_ACCESS_KEY}" -r 42 $ANALYSIS_REPO_FLAG input/test/test_java.csv mergeAnalysisOutput/java
 
 echo "All Test Experiments Finished Successfully! Results are in $EXECUTION_FOLDER"

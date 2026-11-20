@@ -3,7 +3,7 @@
 cd "$(dirname "$0")"
 
 if [ -f .env.local ]; then
-  export $(grep -v '^#' .env.local | xargs)
+  export $(grep -v '^#' .env.local | tr -d '\r' | xargs)
 else
   echo "Error: .env.local file not found!"
   exit 1
@@ -15,12 +15,21 @@ if [ -n "$CONTAINER_NAME_PREFIX" ]; then
 fi
 
 EXPERIMENT_NAME=${EXPERIMENT_NAME-$(date +"%Y_%m_%d_%H_%M")}
-EXECUTION_FOLDER=${EXECUTION_FOLDER-$PWD/executions/$EXPERIMENT_NAME}
+EXECUTION_FOLDER=${EXECUTION_FOLDER-${EXECUTIONS_DIR:-$PWD/executions}/$EXPERIMENT_NAME}
 OUTPUT_FOLDER=$EXECUTION_FOLDER/output
 MERGE_ANALYSIS_FOLDER=$EXECUTION_FOLDER/mergeAnalysisOutput
 IMAGE_NAME="${PREFIX}replication_env:latest"
 
 THREADS=${THREADS-1}
+UNTIL_DATE=${UNTIL_DATE:-2026-07-09}
+
+LANGUAGES=${LANGUAGES:-"java rust js go python"}
+for lang in $LANGUAGES; do
+  case $lang in
+    java|rust|js|go|python) ;;
+    *) echo "Unknown language: $lang (use: java rust js go python)"; exit 1 ;;
+  esac
+done
 
 mkdir -p $OUTPUT_FOLDER
 mkdir -p $MERGE_ANALYSIS_FOLDER
@@ -37,33 +46,54 @@ echo "========================================"
 echo "Experiment Name: $EXPERIMENT_NAME"
 echo "Results will be saved to: $EXECUTION_FOLDER"
 echo "Threads per run: $THREADS"
+echo "Languages: $LANGUAGES"
+echo "Merge commits until: $UNTIL_DATE"
 echo "Builds repository: ${GITHUB_REPOSITORY:-None}"
 echo "Docker image name: $IMAGE_NAME"
 echo "========================================"
 
-DOCKER_ARGS="--rm \
+LIMIT_ARGS=""
+if [ -n "$DOCKER_CPUS" ]; then LIMIT_ARGS="$LIMIT_ARGS --cpus=$DOCKER_CPUS"; fi
+if [ -n "$DOCKER_MEMORY" ]; then LIMIT_ARGS="$LIMIT_ARGS --memory=$DOCKER_MEMORY"; fi
+if [ -n "$DOCKER_CPUSET" ]; then LIMIT_ARGS="$LIMIT_ARGS --cpuset-cpus=$DOCKER_CPUSET"; fi
+
+DOCKER_ARGS="--rm $LIMIT_ARGS \
   -e HOST_USER_ID=$(id -u) \
   -e HOST_GROUP_ID=$(id -g) \
-  -v $PWD/input:/usr/src/miningframework/input \
-  -v $PWD/vendor:/usr/src/miningframework/dependencies \
-  -v $MERGE_ANALYSIS_FOLDER:/usr/src/miningframework/mergeAnalysisOutput \
-  -v $EXECUTION_FOLDER/clonedRepositories:/usr/src/miningframework/clonedRepositories \
-  -v $OUTPUT_FOLDER:/usr/src/miningframework/output \
+  -v $PWD/input:/opt/miningframework/input \
+  -v $PWD/vendor:/opt/miningframework/dependencies \
+  -v $MERGE_ANALYSIS_FOLDER:/opt/miningframework/mergeAnalysisOutput \
+  -v $EXECUTION_FOLDER/clonedRepositories:/opt/miningframework/clonedRepositories \
+  -v $OUTPUT_FOLDER:/opt/miningframework/output \
   $IMAGE_NAME"
 
-echo "Starting Rust Mining..."
-docker run $DOCKER_ARGS miningframework -i injectors.GenericMergeModule -t $THREADS -k -e .rs -a "${GITHUB_ACCESS_KEY}" $ANALYSIS_REPO_FLAG input/mergeTools/filtered_repos/rs.csv mergeAnalysisOutput/rust
-
-echo "Starting Javascript Mining..."
-docker run $DOCKER_ARGS miningframework -i injectors.GenericMergeModule -t $THREADS -k -e .js -a "${GITHUB_ACCESS_KEY}" $ANALYSIS_REPO_FLAG input/mergeTools/filtered_repos/js.csv mergeAnalysisOutput/js
-
-echo "Starting Go Mining..."
-docker run $DOCKER_ARGS miningframework -i injectors.GenericMergeModule -t $THREADS -k -e .go -a "${GITHUB_ACCESS_KEY}" $ANALYSIS_REPO_FLAG input/mergeTools/filtered_repos/go.csv mergeAnalysisOutput/go
-
-echo "Starting Python Mining..."
-docker run $DOCKER_ARGS miningframework -i injectors.GenericMergeModule -t $THREADS -k -e .py -a "${GITHUB_ACCESS_KEY}" $ANALYSIS_REPO_FLAG input/mergeTools/filtered_repos/py.csv mergeAnalysisOutput/python
-
-echo "Starting Java Mining..."
-docker run $DOCKER_ARGS miningframework -i injectors.GenericMergeModuleJava -t $THREADS -k -e .java -a "${GITHUB_ACCESS_KEY}" $ANALYSIS_REPO_FLAG input/mergeTools/filtered_repos/java.csv mergeAnalysisOutput/java
+for lang in $LANGUAGES; do
+  case $lang in
+    java)
+      echo "Starting Java Mining..."
+      docker run $DOCKER_ARGS miningframework -i injectors.GenericMergeModuleJava -u "$UNTIL_DATE" -t $THREADS -k -e .java -a "${GITHUB_ACCESS_KEY}" $ANALYSIS_REPO_FLAG input/githubGreatestHits/repos/java.csv mergeAnalysisOutput/java
+      ;;
+    rust)
+      echo "Starting Rust Mining..."
+      docker run $DOCKER_ARGS miningframework -i injectors.GenericMergeModule -u "$UNTIL_DATE" -t $THREADS -k -e .rs -a "${GITHUB_ACCESS_KEY}" $ANALYSIS_REPO_FLAG input/githubGreatestHits/repos/rs.csv mergeAnalysisOutput/rust
+      ;;
+    js)
+      echo "Starting Javascript Mining..."
+      docker run $DOCKER_ARGS miningframework -i injectors.GenericMergeModule -u "$UNTIL_DATE" -t $THREADS -k -e .js -a "${GITHUB_ACCESS_KEY}" $ANALYSIS_REPO_FLAG input/githubGreatestHits/repos/js.csv mergeAnalysisOutput/js
+      ;;
+    go)
+      echo "Starting Go Mining..."
+      docker run $DOCKER_ARGS miningframework -i injectors.GenericMergeModule -u "$UNTIL_DATE" -t $THREADS -k -e .go -a "${GITHUB_ACCESS_KEY}" $ANALYSIS_REPO_FLAG input/githubGreatestHits/repos/go.csv mergeAnalysisOutput/go
+      ;;
+    python)
+      echo "Starting Python Mining..."
+      docker run $DOCKER_ARGS miningframework -i injectors.GenericMergeModule -u "$UNTIL_DATE" -t $THREADS -k -e .py -a "${GITHUB_ACCESS_KEY}" $ANALYSIS_REPO_FLAG input/githubGreatestHits/repos/py.csv mergeAnalysisOutput/python
+      ;;
+    *)
+      echo "Unknown language: $lang (use: java rust js go python)"
+      exit 1
+      ;;
+  esac
+done
 
 echo "All Experiments Finished Successfully!"

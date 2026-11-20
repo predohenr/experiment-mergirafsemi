@@ -9,7 +9,7 @@ groupadd -g $HOST_GROUP_ID mygroup 2>/dev/null || true
 useradd -u $HOST_USER_ID -g mygroup -m myuser 2>/dev/null || true
 
 # Change ownership of the mounted directory
-chown -R myuser:mygroup /usr/src/miningframework
+chown -R myuser:mygroup /opt/miningframework
 
 # Switch to the new user and execute the container's main process
 exec gosu myuser "$@"

@@ -1,4 +1,4 @@
-FROM ghcr.io/predohenr/miningframework:mergetools as mining_framework
+FROM ghcr.io/predohenr/miningframework:mergetools-v2 as mining_framework
 
 FROM eclipse-temurin:17-jre-focal
 
@@ -6,7 +6,7 @@ RUN apt-get update && \
     apt-get install -y git procps gosu && \
     apt-get clean
 
-WORKDIR /usr/src/miningframework
+WORKDIR /opt/miningframework
 
 COPY --from=mining_framework /usr/local/framework /usr/local/framework
 
