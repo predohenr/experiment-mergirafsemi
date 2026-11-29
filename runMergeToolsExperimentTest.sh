@@ -20,6 +20,15 @@ OUTPUT_FOLDER=$EXECUTION_FOLDER/output
 MERGE_ANALYSIS_FOLDER=$EXECUTION_FOLDER/mergeAnalysisOutput
 IMAGE_NAME="${PREFIX}replication_env_test:latest"
 
+EXECUTIONS_FLAG=""
+if [ -n "$MERGE_EXECUTIONS" ]; then
+  if ! [[ "$MERGE_EXECUTIONS" =~ ^[0-9]+$ ]] || [ "$MERGE_EXECUTIONS" -lt 1 ]; then
+    echo "Invalid MERGE_EXECUTIONS: $MERGE_EXECUTIONS (use a positive integer)"
+    exit 1
+  fi
+  EXECUTIONS_FLAG="--merge-executions $MERGE_EXECUTIONS"
+fi
+
 mkdir -p $OUTPUT_FOLDER
 mkdir -p $MERGE_ANALYSIS_FOLDER
 mkdir -p $EXECUTION_FOLDER/clonedRepositories
@@ -32,6 +41,7 @@ fi
 echo "========================================"
 echo "Executando Teste Rápido: $EXPERIMENT_NAME"
 echo "Analysis Repo: ${GITHUB_REPOSITORY:-None}"
+echo "Merge executions per scenario: ${MERGE_EXECUTIONS:-6 (default)}"
 echo "Docker image name: $IMAGE_NAME"
 echo "========================================"
 
@@ -53,18 +63,18 @@ DOCKER_ARGS="--rm $LIMIT_ARGS \
   $IMAGE_NAME"
 
 echo "Starting Java Mining Test..."
-docker run $DOCKER_ARGS miningframework -i injectors.GenericMergeModuleJava -t $THREADS -k -m 1 -e .java -a "${GITHUB_ACCESS_KEY}" -r 42 $ANALYSIS_REPO_FLAG input/test/test_java.csv mergeAnalysisOutput/java
+docker run $DOCKER_ARGS miningframework -i injectors.GenericMergeModuleJava -t $THREADS -k -m 1 -e .java -a "${GITHUB_ACCESS_KEY}" -r 42 $ANALYSIS_REPO_FLAG $EXECUTIONS_FLAG input/test/test_java.csv mergeAnalysisOutput/java
 
 echo "Starting Rust Mining Test..."
-docker run $DOCKER_ARGS miningframework -i injectors.GenericMergeModule -t $THREADS -k -m 1 -e .rs -a "${GITHUB_ACCESS_KEY}" -r 42 $ANALYSIS_REPO_FLAG input/test/test_rs.csv mergeAnalysisOutput/rust
+docker run $DOCKER_ARGS miningframework -i injectors.GenericMergeModule -t $THREADS -k -m 1 -e .rs -a "${GITHUB_ACCESS_KEY}" -r 42 $ANALYSIS_REPO_FLAG $EXECUTIONS_FLAG input/test/test_rs.csv mergeAnalysisOutput/rust
 
 echo "Starting Javascript Mining Test..."
-docker run $DOCKER_ARGS miningframework -i injectors.GenericMergeModule -t $THREADS -k -m 1 -e .js -a "${GITHUB_ACCESS_KEY}" -r 42 $ANALYSIS_REPO_FLAG input/test/test_js.csv mergeAnalysisOutput/js
+docker run $DOCKER_ARGS miningframework -i injectors.GenericMergeModule -t $THREADS -k -m 1 -e .js -a "${GITHUB_ACCESS_KEY}" -r 42 $ANALYSIS_REPO_FLAG $EXECUTIONS_FLAG input/test/test_js.csv mergeAnalysisOutput/js
 
 echo "Starting Go Mining Test..."
-docker run $DOCKER_ARGS miningframework -i injectors.GenericMergeModule -t $THREADS -k -m 1 -e .go -a "${GITHUB_ACCESS_KEY}" -r 42 $ANALYSIS_REPO_FLAG input/test/test_go.csv mergeAnalysisOutput/go
+docker run $DOCKER_ARGS miningframework -i injectors.GenericMergeModule -t $THREADS -k -m 1 -e .go -a "${GITHUB_ACCESS_KEY}" -r 42 $ANALYSIS_REPO_FLAG $EXECUTIONS_FLAG input/test/test_go.csv mergeAnalysisOutput/go
 
 echo "Starting Python Mining Test..."
-docker run $DOCKER_ARGS miningframework -i injectors.GenericMergeModule -t $THREADS -k -m 1 -e .py -a "${GITHUB_ACCESS_KEY}" -r 42 $ANALYSIS_REPO_FLAG input/test/test_py.csv mergeAnalysisOutput/python
+docker run $DOCKER_ARGS miningframework -i injectors.GenericMergeModule -t $THREADS -k -m 1 -e .py -a "${GITHUB_ACCESS_KEY}" -r 42 $ANALYSIS_REPO_FLAG $EXECUTIONS_FLAG input/test/test_py.csv mergeAnalysisOutput/python
 
 echo "All Test Experiments Finished Successfully! Results are in $EXECUTION_FOLDER"

@@ -1,4 +1,4 @@
-FROM ghcr.io/predohenr/miningframework:mergetools-v2 as mining_framework
+FROM ghcr.io/predohenr/miningframework:mergetools-v3 as mining_framework
 
 FROM eclipse-temurin:17-jre-focal
 
