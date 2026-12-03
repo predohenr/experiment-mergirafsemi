@@ -24,6 +24,11 @@ THREADS=${THREADS-1}
 UNTIL_DATE=${UNTIL_DATE:-2026-07-09}
 
 LANGUAGES=${LANGUAGES:-"java rust js go python"}
+INPUT_REPOS_DIR=${INPUT_REPOS_DIR:-input/githubGreatestHits/repos}
+if [ ! -d "$INPUT_REPOS_DIR" ]; then
+  echo "Input folder not found: $INPUT_REPOS_DIR"
+  exit 1
+fi
 for lang in $LANGUAGES; do
   case $lang in
     java|rust|js|go|python) ;;
@@ -57,6 +62,7 @@ echo "Results will be saved to: $EXECUTION_FOLDER"
 echo "Threads per run: $THREADS"
 echo "Languages: $LANGUAGES"
 echo "Merge commits until: $UNTIL_DATE"
+echo "Input projects: $INPUT_REPOS_DIR"
 echo "Merge executions per scenario: ${MERGE_EXECUTIONS:-6 (default)}"
 echo "Builds repository: ${GITHUB_REPOSITORY:-None}"
 echo "Docker image name: $IMAGE_NAME"
@@ -81,23 +87,23 @@ for lang in $LANGUAGES; do
   case $lang in
     java)
       echo "Starting Java Mining..."
-      docker run $DOCKER_ARGS miningframework -i injectors.GenericMergeModuleJava -u "$UNTIL_DATE" -t $THREADS -k -e .java -a "${GITHUB_ACCESS_KEY}" $ANALYSIS_REPO_FLAG $EXECUTIONS_FLAG input/githubGreatestHits/repos/java.csv mergeAnalysisOutput/java
+      docker run $DOCKER_ARGS miningframework -i injectors.GenericMergeModuleJava -u "$UNTIL_DATE" -t $THREADS -k -e .java -a "${GITHUB_ACCESS_KEY}" $ANALYSIS_REPO_FLAG $EXECUTIONS_FLAG $INPUT_REPOS_DIR/java.csv mergeAnalysisOutput/java
       ;;
     rust)
       echo "Starting Rust Mining..."
-      docker run $DOCKER_ARGS miningframework -i injectors.GenericMergeModule -u "$UNTIL_DATE" -t $THREADS -k -e .rs -a "${GITHUB_ACCESS_KEY}" $ANALYSIS_REPO_FLAG $EXECUTIONS_FLAG input/githubGreatestHits/repos/rs.csv mergeAnalysisOutput/rust
+      docker run $DOCKER_ARGS miningframework -i injectors.GenericMergeModule -u "$UNTIL_DATE" -t $THREADS -k -e .rs -a "${GITHUB_ACCESS_KEY}" $ANALYSIS_REPO_FLAG $EXECUTIONS_FLAG $INPUT_REPOS_DIR/rs.csv mergeAnalysisOutput/rust
       ;;
     js)
       echo "Starting Javascript Mining..."
-      docker run $DOCKER_ARGS miningframework -i injectors.GenericMergeModule -u "$UNTIL_DATE" -t $THREADS -k -e .js -a "${GITHUB_ACCESS_KEY}" $ANALYSIS_REPO_FLAG $EXECUTIONS_FLAG input/githubGreatestHits/repos/js.csv mergeAnalysisOutput/js
+      docker run $DOCKER_ARGS miningframework -i injectors.GenericMergeModule -u "$UNTIL_DATE" -t $THREADS -k -e .js -a "${GITHUB_ACCESS_KEY}" $ANALYSIS_REPO_FLAG $EXECUTIONS_FLAG $INPUT_REPOS_DIR/js.csv mergeAnalysisOutput/js
       ;;
     go)
       echo "Starting Go Mining..."
-      docker run $DOCKER_ARGS miningframework -i injectors.GenericMergeModule -u "$UNTIL_DATE" -t $THREADS -k -e .go -a "${GITHUB_ACCESS_KEY}" $ANALYSIS_REPO_FLAG $EXECUTIONS_FLAG input/githubGreatestHits/repos/go.csv mergeAnalysisOutput/go
+      docker run $DOCKER_ARGS miningframework -i injectors.GenericMergeModule -u "$UNTIL_DATE" -t $THREADS -k -e .go -a "${GITHUB_ACCESS_KEY}" $ANALYSIS_REPO_FLAG $EXECUTIONS_FLAG $INPUT_REPOS_DIR/go.csv mergeAnalysisOutput/go
       ;;
     python)
       echo "Starting Python Mining..."
-      docker run $DOCKER_ARGS miningframework -i injectors.GenericMergeModule -u "$UNTIL_DATE" -t $THREADS -k -e .py -a "${GITHUB_ACCESS_KEY}" $ANALYSIS_REPO_FLAG $EXECUTIONS_FLAG input/githubGreatestHits/repos/py.csv mergeAnalysisOutput/python
+      docker run $DOCKER_ARGS miningframework -i injectors.GenericMergeModule -u "$UNTIL_DATE" -t $THREADS -k -e .py -a "${GITHUB_ACCESS_KEY}" $ANALYSIS_REPO_FLAG $EXECUTIONS_FLAG $INPUT_REPOS_DIR/py.csv mergeAnalysisOutput/python
       ;;
     *)
       echo "Unknown language: $lang (use: java rust js go python)"
